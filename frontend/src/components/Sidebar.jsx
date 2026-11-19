@@ -55,7 +55,7 @@ export default function Sidebar({
                 <div className="session-title">{s.title}</div>
                 <div className="session-meta">
                   {s.updated_at
-                    ? formatDistanceToNow(new Date(s.updated_at), { addSuffix: true })
+                    ? formatDistanceToNow(new Date(s.updated_at.endsWith("Z") ? s.updated_at :`${s.updated_at}Z`), { addSuffix: true })
                     : ""}
                 </div>
                 <button
