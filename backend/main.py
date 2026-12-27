@@ -1,4 +1,3 @@
-from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Optional
 import asyncio
@@ -14,7 +13,6 @@ from agents.orchestrator import ResearchOrchestrator
 from database import db
 from memory.service import (
     create_research_memory,
-    ensure_memory_indexes,
     list_research_memories,
     retrieve_relevant_memories,
 )
@@ -25,17 +23,9 @@ from models.research_memory import (
 )
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Create researcher-scoped indexes before serving memory requests.
-    await ensure_memory_indexes()
-    yield
-
-
 app = FastAPI(
     title="AI Research Assistant API",
     version="1.1.0",
-    lifespan=lifespan,
 )
 
 app.add_middleware(
