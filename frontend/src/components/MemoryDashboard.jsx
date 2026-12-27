@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { apiFetch } from "../auth";
 import {
   Brain,
   FileText,
@@ -74,8 +75,8 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
     setError("");
     try {
       const [memoryResponse, documentResponse] = await Promise.all([
-        fetch(`/api/memory/${encodeURIComponent(workspace)}?limit=100`),
-        fetch(`/api/memory/documents/${encodeURIComponent(workspace)}?limit=100`),
+        apiFetch(`/api/memory/${encodeURIComponent(workspace)}?limit=100`),
+        apiFetch(`/api/memory/documents/${encodeURIComponent(workspace)}?limit=100`),
       ]);
       const [memoryData, documentData] = await Promise.all([
         readApiResponse(memoryResponse),
@@ -113,7 +114,7 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/memory/search", {
+      const response = await apiFetch("/api/memory/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -147,7 +148,7 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/memory/reindex", {
+      const response = await apiFetch("/api/memory/reindex", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ researcher_id: workspace, limit: 100 }),
@@ -187,7 +188,7 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/memory/ingest", {
+      const response = await apiFetch("/api/memory/ingest", {
         method: "POST",
         body,
       });
@@ -210,7 +211,7 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/memory", {
+      const response = await apiFetch("/api/memory", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -247,7 +248,7 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
     event.preventDefault();
     setError("");
     try {
-      const response = await fetch(`/api/memory/item/${encodeURIComponent(editingId)}`, {
+      const response = await apiFetch(`/api/memory/item/${encodeURIComponent(editingId)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -272,7 +273,7 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
     if (!window.confirm("Delete this research memory?")) return;
     setError("");
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/memory/item/${encodeURIComponent(memoryId)}?researcher_id=${encodeURIComponent(workspace)}`,
         { method: "DELETE" }
       );
@@ -288,7 +289,7 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
     if (!window.confirm(`Delete ${filename} and all memories extracted from it?`)) return;
     setError("");
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/memory/documents/item/${encodeURIComponent(documentId)}?researcher_id=${encodeURIComponent(workspace)}`,
         { method: "DELETE" }
       );
