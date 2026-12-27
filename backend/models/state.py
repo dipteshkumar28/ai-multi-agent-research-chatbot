@@ -16,3 +16,4 @@ class ResearchState(TypedDict):
     researcher_id: NotRequired[str | None]
     retrieved_memories: NotRequired[list[dict]]
     memory_context: NotRequired[str]
+    research_challenges: NotRequired[list[dict]]
