@@ -68,7 +68,8 @@ The agents communicate through a shared LangGraph state, allowing each agent to 
 | Large Language Model | Google Gemini API |
 | Frontend | React.js |
 | Backend | FastAPI, Uvicorn |
-| Database | MongoDB, Motor |\n| Embeddings | Google Gen AI SDK, Gemini Embedding 001 |
+| Database | MongoDB, Motor |
+| Embeddings | Google Gen AI SDK, Gemini Embedding 001 |
 | API Communication | REST APIs |
 | Real-Time Streaming | Server-Sent Events (SSE) |
 | PDF Generation | ReportLab |
