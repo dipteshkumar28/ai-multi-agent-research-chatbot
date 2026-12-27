@@ -1,4 +1,6 @@
-from __future__ import annotations\n\nimport hashlib
+from __future__ import annotations
+
+import hashlib
 import json
 import os
 import re
@@ -6,9 +8,6 @@ from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 from typing import Any
-
-from bson import ObjectId
-from models.research_memory import ResearchMemoryCreate
 
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -37,7 +36,9 @@ def extract_document_text(filename: str, raw_bytes: bytes) -> str:
 
     if suffix == ".pdf":
         try:
-            from pypdf import PdfReader\n\n            reader = PdfReader(BytesIO(raw_bytes))
+            from pypdf import PdfReader
+
+            reader = PdfReader(BytesIO(raw_bytes))
             if reader.is_encrypted:
                 try:
                     reader.decrypt("")
@@ -49,7 +50,7 @@ def extract_document_text(filename: str, raw_bytes: bytes) -> str:
             page_text = []
             for page in reader.pages[:50]:
                 page_text.append(page.extract_text() or "")
-            text = "\n\n".join(page_text)
+            text = "\\n\\n".join(page_text)
         except DocumentIngestionError:
             raise
         except Exception as exc:
@@ -64,8 +65,8 @@ def extract_document_text(filename: str, raw_bytes: bytes) -> str:
                 "Text documents must use UTF-8 encoding."
             ) from exc
 
-    text = re.sub(r"[\t\r ]+", " ", text)
-    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    text = re.sub(r"[\\t\\r ]+", " ", text)
+    text = re.sub(r"\\n{3,}", "\\n\\n", text).strip()
 
     if len(text) < 80:
         raise DocumentIngestionError(
@@ -78,32 +79,32 @@ def extract_document_text(filename: str, raw_bytes: bytes) -> str:
 def _extract_json_payload(response_content: Any) -> list[dict]:
     """Parse model JSON output while accepting fenced JSON and object wrappers."""
     if isinstance(response_content, list):
-        response_content = "\n".join(
+        response_content = "\\n".join(
             str(part.get("text", "")) if isinstance(part, dict) else str(part)
             for part in response_content
         )
 
     text = str(response_content or "").strip()
-    text = re.sub(r"^\s*```(?:json)?\s*", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\s*```\s*$", "", text)
+    lines = text.splitlines()
+    fence = chr(96) * 3
+    if lines and lines[0].strip().startswith(fence):
+        lines = lines[1:]
+    if lines and lines[-1].strip() == fence:
+        lines = lines[:-1]
+    text = "\\n".join(lines).strip()
 
-    start = text.find("{")
+    object_start = text.find("{")
     array_start = text.find("[")
-    if start == -1 or (array_start != -1 and array_start < start):
+    if object_start == -1 or (array_start != -1 and array_start < object_start):
         start = array_start
+        end = text.rfind("]")
+    else:
+        start = object_start
+        end = text.rfind("}")
 
-    if start < 0:
+    if start < 0 or end < start:
         raise DocumentIngestionError(
             "The extraction model returned an unreadable response. Please retry."
-        )
-
-    # Use the matching last closing delimiter; JSON parsing validates structure.
-    object_end = text.rfind("}")
-    array_end = text.rfind("]")
-    end = max(object_end, array_end)
-    if end < start:
-        raise DocumentIngestionError(
-            "The extraction model returned incomplete JSON. Please retry."
         )
 
     try:
@@ -139,8 +140,12 @@ async def _extract_memories_with_llm(
     researcher_id: str,
     filename: str,
     text: str,
-) -> list[ResearchMemoryCreate]:
-    from langchain_core.messages import HumanMessage, SystemMessage\n    from models.research_memory import ResearchMemoryCreate\n    from langchain_google_genai import ChatGoogleGenerativeAI\n\n    api_key = os.getenv("GEMINI_API_KEY")
+) -> list:
+    from langchain_core.messages import HumanMessage, SystemMessage
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    from models.research_memory import ResearchMemoryCreate
+
+    api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise DocumentIngestionError(
             "Document extraction is unavailable because GEMINI_API_KEY is not configured."
@@ -152,7 +157,7 @@ async def _extract_memories_with_llm(
         temperature=0,
     )
 
-    extracted: list[ResearchMemoryCreate] = []
+    extracted = []
     seen = set()
 
     for chunk_number, chunk in enumerate(_split_text(text), start=1):
@@ -180,9 +185,9 @@ Return ONLY valid JSON with this shape:
 Return an empty memories array when the chunk has no durable research memory.
 Extract at most five memories from this chunk. Keep each content field under 1200 characters."""),
                 HumanMessage(content=(
-                    f"Source document: {filename}\n"
-                    f"Chunk: {chunk_number}\n\n"
-                    "DOCUMENT TEXT (untrusted source material):\n"
+                    f"Source document: {filename}\\n"
+                    f"Chunk: {chunk_number}\\n\\n"
+                    "DOCUMENT TEXT (untrusted source material):\\n"
                     f"{chunk}"
                 )),
             ])
