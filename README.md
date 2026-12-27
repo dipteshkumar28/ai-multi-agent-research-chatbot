@@ -209,9 +209,9 @@ Full Stack AI Engineer
 
 Built to demonstrate practical experience in multi-agent AI systems, LLM orchestration, full-stack development, real-time streaming, and containerized application architecture.
 
-## Research Memory (development branch)
+## Research Memory
 
-The `jnaara-research-memory` branch adds the first Research Memory milestone:
+This project includes an initial Research Memory module that adds:
 
 - Structured records for beliefs, decisions, failed experiments, methodologies, preferences, and observations.
 - MongoDB persistence in the `research_memories` collection.
