@@ -100,13 +100,17 @@ def rank_memory_candidates(
             used_semantic = True
 
         if similarity is not None:
+            if similarity < 0.18 and keyword_score == 0:
+                continue
             final_score = (
                 0.78 * similarity
                 + 0.17 * keyword_normalized
                 + 0.05 * freshness
             )
         elif query_vector:
-            # Keep older/non-indexed records discoverable during migration.
+            # Keep older/non-indexed records discoverable only when words overlap.
+            if keyword_score == 0:
+                continue
             final_score = 0.85 * keyword_normalized + 0.15 * freshness
         else:
             # No embedding service/key: preserve the original keyword behavior.
