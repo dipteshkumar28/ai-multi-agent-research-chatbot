@@ -301,7 +301,7 @@ function EmptyState() {
     <div className="empty-state">
       <div className="empty-icon">🔬</div>
       <h2>Start a Research Query</h2>
-      <p>Our AI agents will plan, search, write, and fact-check a comprehensive report.</p>
+      <p>Our research workflow will plan, synthesize, challenge assumptions, and review a comprehensive report.</p>
       <div className="example-queries">
         <p className="example-label">Try asking about:</p>
         <div className="examples-grid">
