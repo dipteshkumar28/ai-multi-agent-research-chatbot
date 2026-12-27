@@ -180,7 +180,7 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
           memory_type: editForm.memory_type,
           topic: editForm.topic,
           content: editForm.content,
-          reasoning: editForm.reasoning || null,
+          reasoning: editForm.reasoning,
           tags: editForm.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
         }),
       });
