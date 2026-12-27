@@ -302,7 +302,7 @@ def research_challenger_agent(state: dict[str, Any]) -> dict[str, Any]:
     retrieved researcher memories. It does not approve or reject research;
     it creates explainable questions for the human and reviewer.
     """
-    research_text = "\\n\\n".join(
+    research_text = "\n\n".join(
         [
             *(state.get("search_results") or []),
             state.get("draft_report") or "",
