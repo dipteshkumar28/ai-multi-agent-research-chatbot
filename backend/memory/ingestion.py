@@ -8,17 +8,6 @@ from pathlib import Path
 from typing import Any
 
 from bson import ObjectId
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_google_genai import ChatGoogleGenerativeAI
-from pymongo.errors import DuplicateKeyError
-from pypdf import PdfReader
-
-from database import db
-from memory.service import (
-    DOCUMENT_COLLECTION,
-    create_research_memories_batch,
-    ensure_memory_indexes,
-)
 from models.research_memory import ResearchMemoryCreate
 
 
@@ -48,7 +37,7 @@ def extract_document_text(filename: str, raw_bytes: bytes) -> str:
 
     if suffix == ".pdf":
         try:
-            reader = PdfReader(BytesIO(raw_bytes))
+            from pypdf import PdfReader\n\n            reader = PdfReader(BytesIO(raw_bytes))
             if reader.is_encrypted:
                 try:
                     reader.decrypt("")
@@ -151,7 +140,7 @@ async def _extract_memories_with_llm(
     filename: str,
     text: str,
 ) -> list[ResearchMemoryCreate]:
-    api_key = os.getenv("GEMINI_API_KEY")
+    from langchain_core.messages import HumanMessage, SystemMessage\n    from langchain_google_genai import ChatGoogleGenerativeAI\n\n    api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise DocumentIngestionError(
             "Document extraction is unavailable because GEMINI_API_KEY is not configured."
