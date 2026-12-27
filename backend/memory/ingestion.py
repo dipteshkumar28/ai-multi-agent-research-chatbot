@@ -232,6 +232,16 @@ async def ingest_research_document(
     content_type: str | None = None,
 ) -> dict:
     """Extract, validate, and persist structured memories from one document."""
+    from bson import ObjectId
+    from pymongo.errors import DuplicateKeyError
+
+    from database import db
+    from memory.service import (
+        DOCUMENT_COLLECTION,
+        create_research_memories_batch,
+        ensure_memory_indexes,
+    )
+
     if not researcher_id or len(researcher_id.strip()) > 120:
         raise DocumentIngestionError("A valid researcher workspace is required.")
     if not raw_bytes:
