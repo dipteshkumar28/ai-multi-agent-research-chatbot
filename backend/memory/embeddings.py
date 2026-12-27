@@ -47,12 +47,13 @@ def memory_embedding_text(memory: dict) -> str:
     reasoning = str(memory.get("reasoning") or "").strip()
     tags = ", ".join(str(tag) for tag in (memory.get("tags") or []))
 
-    sections = [f"title: {title}", f"text: {content[:6000]}"]
+    sections = [f"title: {title}", f"text: {content}"]
     if reasoning:
-        sections.append(f"reasoning: {reasoning[:1500]}")
+        sections.append(f"reasoning: {reasoning}")
     if tags:
-        sections.append(f"tags: {tags[:500]}")
-    return " | ".join(sections)
+        sections.append(f"tags: {tags}")
+    # Keep the complete input bounded below the model's text-token limit.
+    return " | ".join(sections)[:6000]
 
 
 def query_embedding_text(query: str) -> str:
