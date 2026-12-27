@@ -7,6 +7,7 @@ on:
       - research-challenger
       - memory-ingestion-dashboard
       - semantic-memory-retrieval
+      - feature/auth-multi-user-isolation
   pull_request:
     branches:
       - main
