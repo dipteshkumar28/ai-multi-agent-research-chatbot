@@ -12,7 +12,6 @@ from memory.embeddings import (
     embedding_dimensions,
     embedding_model_name,
 )
-from memory.ranking import score_memory
 from memory.semantic_ranking import rank_memory_candidates
 from models.research_memory import (
     ResearchMemoryCreate,
@@ -306,6 +305,7 @@ async def reindex_research_memories(
             "researcher_id": researcher_id,
             "$or": [
                 {"embedding_model": {"$ne": model}},
+                {"embedding_dimensions": {"$ne": embedding_dimensions()}},
                 {"embedding": {"$exists": False}},
             ],
         })
@@ -340,6 +340,7 @@ async def reindex_research_memories(
         "researcher_id": researcher_id,
         "$or": [
             {"embedding_model": {"$ne": model}},
+            {"embedding_dimensions": {"$ne": embedding_dimensions()}},
             {"embedding": {"$exists": False}},
         ],
     })
