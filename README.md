@@ -117,7 +117,7 @@ Create a `.env` file inside the backend directory and configure the required env
 GEMINI_API_KEY=your_gemini_api_key
 MONGO_URI=mongodb://localhost:27017
 DB_NAME=research_assistant
-GEMINI_EMBEDDING_DIMENSIONS=768
+GEMINI_EMBEDDING_DIMENSIONS=768\nJWT_SECRET_KEY=replace-with-a-random-secret-of-at-least-32-characters\nJWT_ACCESS_TOKEN_EXPIRE_MINUTES=60
 ```
 
 Start the FastAPI backend:
@@ -346,4 +346,4 @@ python -m unittest discover -s tests -v
 
 ### Security and privacy limitations
 
-The `researcher_id` is a prototype workspace key, **not authentication or authorization**. Do not expose these endpoints to untrusted users or host private researcher data until authentication, authorization, tenant isolation, upload scanning, and audit controls are implemented. Uploaded documents are sent to the configured Gemini provider for extraction, and memory/query text is sent to Gemini for embeddings when semantic indexing is enabled. Only upload material you are permitted to share with that provider. Use synthetic/demo data during development.
+The API now requires a signed bearer token for research, memory, document, session, and PDF endpoints. Passwords are hashed using Argon2. Memory and document workspace IDs are namespaced by authenticated user ID, and session/export queries filter by owner. Configure `JWT_SECRET_KEY` with a cryptographically random secret of at least 32 characters. Tokens expire after 60 minutes by default (5–1440 minutes configurable). The frontend stores tokens in tab-scoped `sessionStorage`, which is still exposed to successful XSS; use HTTPS and a strict content-security policy. Legacy records without verified owners are intentionally not automatically assigned to the first account. An explicit trusted ownership migration is required to recover them. This milestone is not yet a full production security certification: add rate limiting, email verification, password recovery, token revocation, audit logging, malware scanning, and monitoring before public deployment. Uploaded documents are sent to the configured Gemini provider for extraction, and memory/query text is sent to Gemini for embeddings when semantic indexing is enabled. Only upload material you are permitted to share with that provider. Use synthetic/demo data during development.
