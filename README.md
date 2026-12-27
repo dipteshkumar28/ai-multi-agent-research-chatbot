@@ -10,7 +10,7 @@ The application orchestrates research planning, information synthesis, report ge
 ## Features
 
 - Multi-agent orchestration using LangGraph
-- Four specialized AI agents
+- Four LLM agents plus a deterministic Research Challenger stage
 - Real-time streaming using Server-Sent Events (SSE)
 - Structured research report generation
 - Research session management and chat history
@@ -47,7 +47,8 @@ flowchart TD
 | Planner Agent | Breaks complex queries into structured research tasks |
 | Search Agent | Synthesizes information based on the research plan |
 | Writer Agent | Generates a comprehensive Markdown research report |
-| Research Challenger | Applies deterministic discipline playbooks and retrieves relevant historical memories to raise explainable review questions |\n| Reviewer Agent | Reviews the report and preserves the challenge findings in the final output |
+| Research Challenger | Applies deterministic discipline playbooks and retrieves relevant historical memories to raise explainable review questions |
+| Reviewer Agent | Reviews the report and preserves the challenge findings in the final output |
 
 The agents communicate through a shared LangGraph state, allowing each agent to access and process the output of previous agents.
 
@@ -180,7 +181,10 @@ docker compose down
 | GET | `/api/sessions` | Retrieves research sessions |
 | GET | `/api/sessions/{id}` | Retrieves a specific session |
 | DELETE | `/api/sessions/{id}` | Deletes a research session |
-| POST | `/api/export/pdf/{id}` | Exports a research report as PDF |\n| POST | `/api/memory` | Creates a structured researcher-memory record |\n| GET | `/api/memory/{researcher_id}` | Lists memories for a researcher workspace |\n| POST | `/api/memory/search` | Retrieves relevant memories using explainable keyword ranking |
+| POST | `/api/export/pdf/{id}` | Exports a research report as PDF |
+| POST | `/api/memory` | Creates a structured researcher-memory record |
+| GET | `/api/memory/{researcher_id}` | Lists memories for a researcher workspace |
+| POST | `/api/memory/search` | Retrieves relevant memories using explainable keyword ranking |
 
 ---
 
