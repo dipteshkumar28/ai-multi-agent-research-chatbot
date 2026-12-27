@@ -175,7 +175,10 @@ async def research_stream(request: ResearchRequest):
                                 "timestamp": datetime.now(timezone.utc)
                             }
                         },
-                        "$set": {"updated_at": datetime.now(timezone.utc)}
+                        "$set": {
+                            "updated_at": datetime.now(timezone.utc),
+                            "research_challenges": orchestrator.get_research_challenges(),
+                        }
                     }
                 )
 
