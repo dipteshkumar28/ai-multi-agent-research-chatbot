@@ -1,4 +1,4 @@
-import hashlib
+from __future__ import annotations\n\nimport hashlib
 import json
 import os
 import re
@@ -140,7 +140,7 @@ async def _extract_memories_with_llm(
     filename: str,
     text: str,
 ) -> list[ResearchMemoryCreate]:
-    from langchain_core.messages import HumanMessage, SystemMessage\n    from langchain_google_genai import ChatGoogleGenerativeAI\n\n    api_key = os.getenv("GEMINI_API_KEY")
+    from langchain_core.messages import HumanMessage, SystemMessage\n    from models.research_memory import ResearchMemoryCreate\n    from langchain_google_genai import ChatGoogleGenerativeAI\n\n    api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise DocumentIngestionError(
             "Document extraction is unavailable because GEMINI_API_KEY is not configured."
