@@ -87,7 +87,6 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
   useEffect(() => {
     loadData();
     // Workspace changes are the only automatic refresh trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace]);
 
   const updateForm = (setter, current, key, value) => {
