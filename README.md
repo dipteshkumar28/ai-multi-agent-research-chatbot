@@ -208,3 +208,71 @@ Full Stack AI Engineer
 ---
 
 Built to demonstrate practical experience in multi-agent AI systems, LLM orchestration, full-stack development, real-time streaming, and containerized application architecture.
+
+## Research Memory (development branch)
+
+The `jnaara-research-memory` branch adds the first Research Memory milestone:
+
+- Structured records for beliefs, decisions, failed experiments, methodologies, preferences, and observations.
+- MongoDB persistence in the `research_memories` collection.
+- Researcher-scoped listing and keyword-based retrieval with matched-term explanations.
+- Optional memory retrieval into the LangGraph `ResearchState` when a `researcher_id` is supplied to the research stream endpoint.
+- Unit tests for the lexical ranking utility.
+
+### Memory API
+
+Create a memory:
+
+```http
+POST /api/memory
+Content-Type: application/json
+```
+
+```json
+{
+  "researcher_id": "demo-researcher",
+  "memory_type": "failed_experiment",
+  "topic": "Momentum strategy",
+  "content": "A short evaluation window overstated historical performance.",
+  "reasoning": "The strategy was selected after repeated backtesting.",
+  "source": "sample_research_notes.pdf",
+  "tags": ["momentum", "backtesting", "evaluation-window"]
+}
+```
+
+List recent memories:
+
+```http
+GET /api/memory/demo-researcher?limit=20
+```
+
+Search memories:
+
+```http
+POST /api/memory/search
+Content-Type: application/json
+```
+
+```json
+{
+  "researcher_id": "demo-researcher",
+  "query": "momentum strategy backtesting",
+  "top_k": 5
+}
+```
+
+To preload memories into graph state for a research run, pass the same identifier:
+
+```json
+{
+  "query": "Evaluate this momentum strategy",
+  "researcher_id": "demo-researcher"
+}
+```
+
+### Current retrieval limitation and security note
+
+The first milestone uses explainable lexical keyword ranking, not embeddings or semantic vector search. The retrieved memories are attached to graph state but are not yet consumed by the existing agent prompts; that integration is part of the Research Challenger milestone.
+
+The `researcher_id` is a prototype workspace key, **not authentication or authorization**. Do not expose these endpoints to untrusted users or host real private researcher data until authentication, authorization, tenant isolation, and audit controls are implemented. Use synthetic/demo data during development.
+
