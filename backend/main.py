@@ -1,17 +1,41 @@
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Optional
 import asyncio
 import json
-from datetime import datetime
+
 from bson import ObjectId
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
-from database import db
 from agents.orchestrator import ResearchOrchestrator
+from database import db
+from memory.service import (
+    create_research_memory,
+    ensure_memory_indexes,
+    list_research_memories,
+    retrieve_relevant_memories,
+)
+from models.research_memory import (
+    ResearchMemoryCreate,
+    ResearchMemorySearchRequest,
+)
 
-app = FastAPI(title="AI Research Assistant API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Create researcher-scoped indexes before serving memory requests.
+    await ensure_memory_indexes()
+    yield
+
+
+app = FastAPI(
+    title="AI Research Assistant API",
+    version="1.1.0",
+    lifespan=lifespan,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,56 +45,129 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 class ResearchRequest(BaseModel):
     query: str
     session_id: Optional[str] = None
+    # Prototype identifier only. Add authentication/authorization before
+    # exposing researcher-specific data to multiple users.
+    researcher_id: Optional[str] = Field(default=None, max_length=120)
+
 
 class ChatMessage(BaseModel):
     session_id: str
     message: str
 
+
 @app.get("/")
 async def root():
     return {"message": "AI Research Assistant API", "status": "running"}
 
+
+@app.post("/api/memory", status_code=201)
+async def add_memory(payload: ResearchMemoryCreate):
+    """
+    Add one structured researcher-memory record.
+
+    IMPORTANT: researcher_id is not an authorization boundary yet. This
+    endpoint is intended for local/demo use until authentication is added.
+    """
+    try:
+        memory = await create_research_memory(payload)
+        return {"memory": memory}
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to save research memory.",
+        ) from exc
+
+
+@app.get("/api/memory/{researcher_id}")
+async def get_memories(
+    researcher_id: str,
+    memory_type: Optional[str] = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    """List recent memories for a researcher/workspace identifier."""
+    try:
+        memories = await list_research_memories(
+            researcher_id=researcher_id,
+            memory_type=memory_type,
+            limit=limit,
+        )
+        return {"memories": memories}
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to retrieve research memories.",
+        ) from exc
+
+
+@app.post("/api/memory/search")
+async def search_memories(request: ResearchMemorySearchRequest):
+    """Retrieve relevant memories with transparent lexical relevance scores."""
+    try:
+        memories = await retrieve_relevant_memories(
+            researcher_id=request.researcher_id,
+            query=request.query,
+            memory_type=request.memory_type,
+            top_k=request.top_k,
+        )
+        return {
+            "researcher_id": request.researcher_id,
+            "query": request.query,
+            "retrieval_method": "keyword_v1",
+            "memories": memories,
+        }
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to search research memories.",
+        ) from exc
+
+
 @app.post("/api/research/stream")
 async def research_stream(request: ResearchRequest):
-    """Stream research progress with agent updates."""
+    """Stream research progress, optionally preloading researcher memories."""
     orchestrator = ResearchOrchestrator()
 
     async def event_generator():
         try:
-            # Create/get session
             session_id = request.session_id or str(ObjectId())
-            
-            # Save query to DB
+
             await db.sessions.update_one(
                 {"_id": session_id},
                 {
-                    "$set": {"updated_at": datetime.utcnow()},
+                    "$set": {"updated_at": datetime.now(timezone.utc)},
                     "$push": {
                         "messages": {
                             "role": "user",
                             "content": request.query,
-                            "timestamp": datetime.utcnow()
+                            "timestamp": datetime.now(timezone.utc)
                         }
                     },
                     "$setOnInsert": {
                         "_id": session_id,
-                        "created_at": datetime.utcnow(),
-                        "title": request.query[:60] + "..." if len(request.query) > 60 else request.query
+                        "created_at": datetime.now(timezone.utc),
+                        "title": (
+                            request.query[:60] + "..."
+                            if len(request.query) > 60
+                            else request.query
+                        )
                     }
                 },
                 upsert=True
             )
 
-            yield f"data: {json.dumps({'type': 'session', 'session_id': session_id})}\n\n"
+            yield f"data: {json.dumps({'type': 'session', 'session_id': session_id})}\\n\\n"
 
-            async for update in orchestrator.run(request.query):
-                yield f"data: {json.dumps(update)}\n\n"
+            async for update in orchestrator.run(
+                request.query,
+                researcher_id=request.researcher_id,
+            ):
+                yield f"data: {json.dumps(update, default=str)}\\n\\n"
                 await asyncio.sleep(0)
 
-            # Save final report
             final_report = orchestrator.get_final_report()
             if final_report:
                 await db.sessions.update_one(
@@ -80,16 +177,25 @@ async def research_stream(request: ResearchRequest):
                             "messages": {
                                 "role": "assistant",
                                 "content": final_report,
-                                "timestamp": datetime.utcnow()
+                                "timestamp": datetime.now(timezone.utc)
                             }
-                        }
+                        },
+                        "$set": {"updated_at": datetime.now(timezone.utc)}
                     }
                 )
 
-            yield f"data: {json.dumps({'type': 'done'})}\n\n"
+            yield f"data: {json.dumps({'type': 'done'})}\\n\\n"
 
-        except Exception as e:
-            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+        except Exception:
+            # Avoid returning internal exception details to the client.
+            yield (
+                "data: "
+                + json.dumps({
+                    "type": "error",
+                    "message": "Research could not be completed. Check backend logs."
+                })
+                + "\\n\\n"
+            )
 
     return StreamingResponse(
         event_generator(),
@@ -100,18 +206,20 @@ async def research_stream(request: ResearchRequest):
         }
     )
 
+
 @app.get("/api/sessions")
 async def get_sessions():
     """Get all research sessions."""
     sessions = await db.sessions.find(
         {}, {"messages": 0}
     ).sort("updated_at", -1).limit(20).to_list(20)
-    
-    for s in sessions:
-        s["id"] = str(s["_id"])
-        del s["_id"]
-    
+
+    for session in sessions:
+        session["id"] = str(session["_id"])
+        del session["_id"]
+
     return {"sessions": sessions}
+
 
 @app.get("/api/sessions/{session_id}")
 async def get_session(session_id: str):
@@ -119,10 +227,11 @@ async def get_session(session_id: str):
     session = await db.sessions.find_one({"_id": session_id})
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
-    
+
     session["id"] = str(session["_id"])
     del session["_id"]
     return session
+
 
 @app.delete("/api/sessions/{session_id}")
 async def delete_session(session_id: str):
@@ -130,35 +239,39 @@ async def delete_session(session_id: str):
     await db.sessions.delete_one({"_id": session_id})
     return {"message": "Session deleted"}
 
+
 @app.post("/api/export/pdf/{session_id}")
 async def export_pdf(session_id: str):
     """Export session report as PDF."""
     from utils.pdf_generator import generate_pdf
-    
+
     session = await db.sessions.find_one({"_id": session_id})
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
-    
+
     assistant_messages = [
-        m for m in session.get("messages", [])
-        if m["role"] == "assistant"
+        message for message in session.get("messages", [])
+        if message["role"] == "assistant"
     ]
-    
+
     if not assistant_messages:
         raise HTTPException(status_code=400, detail="No report to export")
-    
+
     pdf_bytes = generate_pdf(
         title=session.get("title", "Research Report"),
         content=assistant_messages[-1]["content"]
     )
-    
+
     return StreamingResponse(
         iter([pdf_bytes]),
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f"attachment; filename=research-report-{session_id[:8]}.pdf"
+            "Content-Disposition": (
+                f"attachment; filename=research-report-{session_id[:8]}.pdf"
+            )
         }
     )
+
 
 if __name__ == "__main__":
     import uvicorn
