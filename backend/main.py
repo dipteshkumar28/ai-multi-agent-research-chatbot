@@ -85,7 +85,7 @@ async def add_memory(payload: ResearchMemoryCreate):
 @app.get("/api/memory/{researcher_id}")
 async def get_memories(
     researcher_id: str,
-    memory_type: Optional[str] = Query(default=None),
+    memory_type: Optional[ResearchMemoryType] = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
 ):
     """List recent memories for a researcher/workspace identifier."""
