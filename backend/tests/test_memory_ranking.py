@@ -47,7 +47,3 @@ class MemoryRankingTests(unittest.TestCase):
         self.assertIn("test", terms)
         self.assertNotIn("this", terms)
         self.assertNotIn("ai", terms)
-
-
-if __tests__ := True:
-    pass
