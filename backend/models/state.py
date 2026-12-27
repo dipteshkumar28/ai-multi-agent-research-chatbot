@@ -1,13 +1,18 @@
-from typing import TypedDict, List, Optional, Annotated
+from typing import Annotated, NotRequired, TypedDict
 import operator
- 
+
 
 class ResearchState(TypedDict):
     query: str
-    plan: Optional[str]
-    search_results: Annotated[List[str], operator.add]
-    draft_report: Optional[str]
-    final_report: Optional[str]
-    review_notes: Optional[str]
+    plan: str | None
+    search_results: Annotated[list[str], operator.add]
+    draft_report: str | None
+    final_report: str | None
+    review_notes: str | None
     current_agent: str
-    error: Optional[str]
+    error: str | None
+
+    # Optional additions keep existing graph callers backward-compatible.
+    researcher_id: NotRequired[str | None]
+    retrieved_memories: NotRequired[list[dict]]
+    memory_context: NotRequired[str]
