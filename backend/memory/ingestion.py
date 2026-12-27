@@ -56,7 +56,7 @@ def extract_document_text(filename: str, raw_bytes: bytes) -> str:
             page_text = []
             for page in reader.pages[:50]:
                 page_text.append(page.extract_text() or "")
-            text = "\\n\\n".join(page_text)
+            text = "\n\n".join(page_text)
         except DocumentIngestionError:
             raise
         except Exception as exc:
@@ -71,8 +71,8 @@ def extract_document_text(filename: str, raw_bytes: bytes) -> str:
                 "Text documents must use UTF-8 encoding."
             ) from exc
 
-    text = re.sub(r"[\\t\\r ]+", " ", text)
-    text = re.sub(r"\\n{3,}", "\\n\\n", text).strip()
+    text = re.sub(r"[\t\r ]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
 
     if len(text) < 80:
         raise DocumentIngestionError(
@@ -85,7 +85,7 @@ def extract_document_text(filename: str, raw_bytes: bytes) -> str:
 def _extract_json_payload(response_content: Any) -> list[dict]:
     """Parse model JSON output while accepting fenced JSON and object wrappers."""
     if isinstance(response_content, list):
-        response_content = "\\n".join(
+        response_content = "\n".join(
             str(part.get("text", "")) if isinstance(part, dict) else str(part)
             for part in response_content
         )
@@ -97,7 +97,7 @@ def _extract_json_payload(response_content: Any) -> list[dict]:
         lines = lines[1:]
     if lines and lines[-1].strip() == fence:
         lines = lines[:-1]
-    text = "\\n".join(lines).strip()
+    text = "\n".join(lines).strip()
 
     object_start = text.find("{")
     array_start = text.find("[")
@@ -191,9 +191,9 @@ Return ONLY valid JSON with this shape:
 Return an empty memories array when the chunk has no durable research memory.
 Extract at most five memories from this chunk. Keep each content field under 1200 characters."""),
                 HumanMessage(content=(
-                    f"Source document: {filename}\\n"
-                    f"Chunk: {chunk_number}\\n\\n"
-                    "DOCUMENT TEXT (untrusted source material):\\n"
+                    f"Source document: {filename}\n"
+                    f"Chunk: {chunk_number}\n\n"
+                    "DOCUMENT TEXT (untrusted source material):\n"
                     f"{chunk}"
                 )),
             ])
