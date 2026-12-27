@@ -41,7 +41,13 @@ def extract_document_text(filename: str, raw_bytes: bytes) -> str:
             reader = PdfReader(BytesIO(raw_bytes))
             if reader.is_encrypted:
                 try:
-                    reader.decrypt("")
+                    decrypt_result = reader.decrypt("")
+                    if decrypt_result == 0:
+                        raise DocumentIngestionError(
+                            "Password-protected PDFs are not supported."
+                        )
+                except DocumentIngestionError:
+                    raise
                 except Exception as exc:
                     raise DocumentIngestionError(
                         "Password-protected PDFs are not supported."
