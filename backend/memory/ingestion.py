@@ -243,6 +243,7 @@ async def ingest_research_document(
     from database import db
     from memory.service import (
         DOCUMENT_COLLECTION,
+        MEMORY_COLLECTION,
         create_research_memories_batch,
         ensure_memory_indexes,
     )
@@ -298,6 +299,10 @@ async def ingest_research_document(
             "This exact document has already been uploaded to this workspace."
         ) from exc
     except Exception:
+        await db[MEMORY_COLLECTION].delete_many({
+            "document_id": document_id,
+            "researcher_id": researcher_id,
+        })
         await db[DOCUMENT_COLLECTION].delete_one({"_id": ObjectId(document_id)})
         raise
 
