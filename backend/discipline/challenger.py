@@ -295,3 +295,26 @@ def format_challenges_markdown(challenges: list[dict[str, Any]]) -> str:
         lines.append("")
 
     return "\n".join(lines).strip()
+
+def research_challenger_agent(state: dict[str, Any]) -> dict[str, Any]:
+    """
+    LangGraph node that checks the draft against discipline playbooks and
+    retrieved researcher memories. It does not approve or reject research;
+    it creates explainable questions for the human and reviewer.
+    """
+    research_text = "\\n\\n".join(
+        [
+            *(state.get("search_results") or []),
+            state.get("draft_report") or "",
+        ]
+    )
+    challenges = build_research_challenges(
+        query=state.get("query", ""),
+        plan=state.get("plan") or "",
+        research_text=research_text,
+        memories=state.get("retrieved_memories") or [],
+    )
+    return {
+        "research_challenges": challenges,
+        "current_agent": "challenger",
+    }
