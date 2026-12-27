@@ -14,6 +14,8 @@ The application orchestrates research planning, information synthesis, report ge
 - Persistent researcher memory for beliefs, decisions, methods, and failed experiments
 - PDF, TXT, and Markdown document ingestion with validated memory extraction
 - React dashboard for browsing, filtering, editing, and deleting research memories
+- Semantic memory retrieval using Gemini embeddings with keyword and recency signals
+- Retrieval evaluation using Recall@K, MRR@K, and nDCG@K
 - Real-time streaming using Server-Sent Events (SSE)
 - Structured research report generation
 - Research session management and chat history
@@ -67,6 +69,7 @@ The agents communicate through a shared LangGraph state, allowing each agent to 
 | Frontend | React.js |
 | Backend | FastAPI, Uvicorn |
 | Database | MongoDB, Motor |
+| Embeddings | Google Gen AI SDK, Gemini Embedding 001 |
 | API Communication | REST APIs |
 | Real-Time Streaming | Server-Sent Events (SSE) |
 | PDF Generation | ReportLab |
@@ -114,6 +117,7 @@ Create a `.env` file inside the backend directory and configure the required env
 GEMINI_API_KEY=your_gemini_api_key
 MONGO_URI=mongodb://localhost:27017
 DB_NAME=research_assistant
+GEMINI_EMBEDDING_DIMENSIONS=768
 ```
 
 Start the FastAPI backend:
@@ -187,7 +191,8 @@ docker compose down
 | POST | `/api/export/pdf/{id}` | Exports a research report as PDF |
 | POST | `/api/memory` | Creates a structured researcher-memory record |
 | GET | `/api/memory/{researcher_id}` | Lists memories for a researcher workspace |
-| POST | `/api/memory/search` | Retrieves relevant memories using explainable keyword ranking |
+| POST | `/api/memory/search` | Retrieves memories using semantic similarity, keyword overlap, and recency |
+| POST | `/api/memory/reindex` | Generates or refreshes embeddings for existing memories |
 | POST | `/api/memory/ingest` | Extracts structured memories from an uploaded PDF, TXT, or Markdown file |
 | PUT | `/api/memory/item/{memory_id}` | Updates a stored memory |
 | DELETE | `/api/memory/item/{memory_id}` | Deletes a stored memory |
@@ -295,6 +300,32 @@ curl -X POST http://localhost:8000/api/memory/ingest \
 
 Extracted memories are model-generated candidates. Review and correct them in the dashboard before relying on them. Duplicate file content is rejected within the same workspace using a SHA-256 hash.
 
+
+### Semantic memory retrieval
+
+New and document-extracted memories are embedded using Google's `gemini-embedding-001` text embedding model. The application stores 768-dimensional vectors in MongoDB and retrieves up to 250 workspace-scoped candidate memories using a hybrid score:
+
+- 78% semantic cosine similarity
+- 17% lexical keyword overlap
+- 5% recency prior (180-day half-life)
+
+Memories created before semantic indexing remain available through keyword fallback. If the embedding API is unavailable, new memories are saved as keyword-only records and searches fall back to lexical ranking. Embedding vectors are never returned by the public memory APIs.
+
+Set `GEMINI_EMBEDDING_DIMENSIONS` to `768`, `1536`, or `3072`. The default is `768`. When changing dimensions, use **Index existing** in the Research Memory dashboard to rebuild vectors in batches of up to 100.
+
+The dashboard's **Semantic search** field uses the same retrieval endpoint. It displays the retrieval method and semantic similarity for returned records.
+
+### Evaluate retrieval quality
+
+A small synthetic, labelled benchmark is provided at `backend/evaluation/memory_retrieval_benchmark.json`. Run it from the backend directory with a configured Gemini API key:
+
+```bash
+python -m evaluation.evaluate_memory_retrieval --top-k 3
+```
+
+The evaluator reports macro Recall@K, MRR@K, and nDCG@K. It measures a small synthetic test set and is useful for regression checks; it is not a claim of production retrieval accuracy. Add domain-specific queries and human-judged relevant memory IDs before using it as a serious quality benchmark.
+
+
 ### Research Challenger
 
 The Research Challenger runs between the Writer and Reviewer stages. It currently provides:
@@ -315,4 +346,4 @@ python -m unittest discover -s tests -v
 
 ### Security and privacy limitations
 
-The `researcher_id` is a prototype workspace key, **not authentication or authorization**. Do not expose these endpoints to untrusted users or host private researcher data until authentication, authorization, tenant isolation, upload scanning, and audit controls are implemented. Uploaded documents are sent to the configured Gemini provider for extraction, so only upload material you are permitted to share with that provider. Use synthetic/demo data during development.
+The `researcher_id` is a prototype workspace key, **not authentication or authorization**. Do not expose these endpoints to untrusted users or host private researcher data until authentication, authorization, tenant isolation, upload scanning, and audit controls are implemented. Uploaded documents are sent to the configured Gemini provider for extraction, and memory/query text is sent to Gemini for embeddings when semantic indexing is enabled. Only upload material you are permitted to share with that provider. Use synthetic/demo data during development.

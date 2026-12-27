@@ -11,3 +11,4 @@ reportlab==4.2.0
 pydantic==2.7.3
 python-multipart==0.0.20
 pypdf==5.9.0
+google-genai==3.12.0

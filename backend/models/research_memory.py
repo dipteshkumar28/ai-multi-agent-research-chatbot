@@ -115,3 +115,19 @@ class ResearchMemorySearchRequest(BaseModel):
         if not value.strip():
             raise ValueError("This field cannot be blank.")
         return value
+
+
+class ResearchMemoryReindexRequest(BaseModel):
+    """Rebuild semantic vectors for older or keyword-only memories."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    researcher_id: str = Field(min_length=1, max_length=120)
+    limit: int = Field(default=100, ge=1, le=250)
+
+    @field_validator("researcher_id")
+    @classmethod
+    def reject_blank_researcher_id_for_reindex(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Researcher ID cannot be blank.")
+        return value

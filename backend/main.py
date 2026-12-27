@@ -18,6 +18,7 @@ from memory.service import (
     list_research_documents,
     list_research_memories,
     retrieve_relevant_memories,
+    reindex_research_memories,
     update_research_memory,
 )
 from models.research_memory import (
@@ -25,6 +26,7 @@ from models.research_memory import (
     ResearchMemorySearchRequest,
     ResearchMemoryType,
     ResearchMemoryUpdate,
+    ResearchMemoryReindexRequest,
 )
 
 
@@ -175,6 +177,25 @@ async def remove_memory_document(
     return {"deleted": True}
 
 
+@app.post("/api/memory/reindex")
+async def reindex_memories(request: ResearchMemoryReindexRequest):
+    """Generate semantic vectors for memories that are not indexed with the current model."""
+    try:
+        result = await reindex_research_memories(
+            researcher_id=request.researcher_id,
+            limit=request.limit,
+        )
+        return result
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Semantic indexing is unavailable. Check GEMINI_API_KEY, "
+                "embedding model access, and provider quotas."
+            ),
+        ) from exc
+
+
 @app.post("/api/memory/search")
 async def search_memories(request: ResearchMemorySearchRequest):
     """Retrieve relevant memories with transparent lexical relevance scores."""
@@ -188,7 +209,10 @@ async def search_memories(request: ResearchMemorySearchRequest):
         return {
             "researcher_id": request.researcher_id,
             "query": request.query,
-            "retrieval_method": "keyword_v1",
+            "retrieval_method": (
+                memories[0].get("retrieval_method", "no_matches")
+                if memories else "no_matches"
+            ),
             "memories": memories,
         }
     except Exception as exc:
