@@ -27,7 +27,6 @@ class ResearchMemoryCreate(BaseModel):
     source: Optional[str] = Field(default=None, max_length=500)
     occurred_at: Optional[datetime] = None
     tags: list[str] = Field(default_factory=list, max_length=20)
-    document_id: Optional[str] = Field(default=None, max_length=64)
 
     @field_validator("researcher_id", "topic", "content")
     @classmethod
