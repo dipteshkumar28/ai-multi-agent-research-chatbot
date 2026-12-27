@@ -12,7 +12,7 @@ class RetrievalMetricTests(unittest.TestCase):
     def test_recall_at_k(self):
         self.assertEqual(
             recall_at_k(["a", "b", "c"], ["b", "c", "d"], 2),
-            2 / 3,
+            1 / 3,
         )
 
     def test_reciprocal_rank_at_k(self):
