@@ -8,7 +8,7 @@ from typing import Iterable
 
 DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001"
 DEFAULT_EMBEDDING_DIMENSIONS = 768
-MAX_EMBEDDING_BATCH = 100
+MAX_EMBEDDING_BATCH = 250
 
 
 class EmbeddingConfigurationError(RuntimeError):
@@ -16,7 +16,9 @@ class EmbeddingConfigurationError(RuntimeError):
 
 
 def embedding_model_name() -> str:
-    return os.getenv("GEMINI_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
+    # This implementation batches multiple strings into one response, which is
+    # supported by the text-only Gemini Embedding 001 model.
+    return DEFAULT_EMBEDDING_MODEL
 
 
 def embedding_dimensions() -> int:
