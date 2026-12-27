@@ -52,6 +52,12 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
   const [filter, setFilter] = useState("all");
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchMode, setSearchMode] = useState(false);
+  const [retrievalMethod, setRetrievalMethod] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [reindexing, setReindexing] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState(EMPTY_FORM);
 
@@ -77,6 +83,11 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
       ]);
       setMemories(memoryData.memories || []);
       setDocuments(documentData.documents || []);
+      if (searchMode) {
+        setSearchMode(false);
+        setSearchResults([]);
+        setRetrievalMethod("");
+      }
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -88,6 +99,71 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
     loadData();
     // Workspace changes are the only automatic refresh trigger.
   }, [workspace]);
+
+  const handleSemanticSearch = async (event) => {
+    event.preventDefault();
+    if (!workspace || !searchQuery.trim()) {
+      setSearchMode(false);
+      setSearchResults([]);
+      setRetrievalMethod("");
+      return;
+    }
+
+    setSearching(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/memory/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          researcher_id: workspace,
+          query: searchQuery.trim(),
+          top_k: 20,
+          ...(filter !== "all" ? { memory_type: filter } : {}),
+        }),
+      });
+      const data = await readApiResponse(response);
+      setSearchResults(data.memories || []);
+      setRetrievalMethod(data.retrieval_method || "unknown");
+      setSearchMode(true);
+    } catch (searchError) {
+      setError(searchError.message);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const clearSemanticSearch = () => {
+    setSearchQuery("");
+    setSearchResults([]);
+    setRetrievalMethod("");
+    setSearchMode(false);
+  };
+
+  const handleReindex = async () => {
+    if (!workspace) return;
+    setReindexing(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/memory/reindex", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ researcher_id: workspace, limit: 100 }),
+      });
+      const data = await readApiResponse(response);
+      setNotice(
+        `Indexed ${data.indexed} memories with ${data.model}.` +
+        (data.remaining_hint ? " Run reindex again to process the next batch." : "")
+      );
+      await loadData();
+    } catch (reindexError) {
+      setError(reindexError.message);
+    } finally {
+      setReindexing(false);
+    }
+  };
 
   const updateForm = (setter, current, key, value) => {
     setter({ ...current, [key]: value });
@@ -224,9 +300,9 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
     }
   };
 
-  const visibleMemories = filter === "all"
-    ? memories
-    : memories.filter((memory) => memory.memory_type === filter);
+  const visibleMemories = (searchMode ? searchResults : memories).filter(
+    (memory) => filter === "all" || memory.memory_type === filter
+  );
 
   return (
     <section className="memory-dashboard">
@@ -277,16 +353,49 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
         </label>
       </div>
 
+      <div className="memory-search-card">
+        <form className="memory-semantic-search" onSubmit={handleSemanticSearch}>
+          <input
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search by meaning, e.g. lessons from validation failures..."
+            aria-label="Search memories by meaning"
+            disabled={!workspace || searching}
+          />
+          <button className="memory-primary-btn" type="submit" disabled={!workspace || !searchQuery.trim() || searching}>
+            {searching ? "Searching..." : "Semantic search"}
+          </button>
+          {searchMode && (
+            <button className="memory-secondary-btn" type="button" onClick={clearSemanticSearch}>
+              Clear
+            </button>
+          )}
+        </form>
+        <div className="memory-search-meta">
+          {searchMode
+            ? `Showing ${searchResults.length} results · ${retrievalMethod.replaceAll("_", " ")}`
+            : "Meaning-based search uses semantic similarity, keyword overlap, and memory recency."}
+        </div>
+      </div>
+
       <div className="memory-section-heading">
         <div>
-          <h3>Stored memories</h3>
-          <span>{memories.length} memories in this workspace</span>
+          <h3>{searchMode ? "Search results" : "Stored memories"}</h3>
+          <span>
+            {searchMode
+              ? `${searchResults.length} matching memories`
+              : `${memories.length} memories · ${memories.filter((memory) => memory.embedding_status === "indexed").length} semantically indexed`}
+          </span>
         </div>
         <div className="memory-section-actions">
           <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter memories by type">
             <option value="all">All types</option>
             {MEMORY_TYPES.map((type) => <option key={type} value={type}>{type.replaceAll("_", " ")}</option>)}
           </select>
+          <button className="memory-secondary-btn" type="button" onClick={handleReindex} disabled={!workspace || reindexing}>
+            <RefreshCw size={14} className={reindexing ? "spin" : ""} />
+            {reindexing ? "Indexing..." : "Index existing"}
+          </button>
           <button className="memory-secondary-btn" type="button" onClick={() => setShowCreate((value) => !value)}>
             <Plus size={15} /> Add manually
           </button>
@@ -331,7 +440,11 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
       ) : loading ? (
         <div className="memory-empty-state">Loading research memories...</div>
       ) : visibleMemories.length === 0 ? (
-        <div className="memory-empty-state">No memories found. Upload a research note or add a memory manually.</div>
+        <div className="memory-empty-state">
+          {searchMode
+            ? "No memories matched that search. Try another wording."
+            : "No memories found. Upload a research note or add a memory manually."}
+        </div>
       ) : (
         <div className="memory-list">
           {visibleMemories.map((memory) => (
@@ -378,6 +491,11 @@ export default function MemoryDashboard({ researcherId, onResearcherIdChange }) 
                   <h4>{memory.topic}</h4>
                   <p className="memory-card-content">{memory.content}</p>
                   {memory.reasoning && <p className="memory-reasoning"><strong>Reasoning:</strong> {memory.reasoning}</p>}
+                  {memory.semantic_similarity !== null && memory.semantic_similarity !== undefined && (
+                    <div className="memory-result-score">
+                      Semantic similarity {(memory.semantic_similarity * 100).toFixed(1)}%
+                    </div>
+                  )}
                   <div className="memory-card-footer">
                     <span>{memory.source || "Manually added"}</span>
                     <span>{formatDate(memory.occurred_at || memory.created_at)}</span>
