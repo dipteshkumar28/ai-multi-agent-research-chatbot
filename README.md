@@ -224,13 +224,7 @@ Built to demonstrate practical experience in multi-agent AI systems, LLM orchest
 
 ## Research Memory
 
-This project includes an initial Research Memory module that adds:
-
-- Structured records for beliefs, decisions, failed experiments, methodologies, preferences, and observations.
-- MongoDB persistence in the `research_memories` collection.
-- Researcher-scoped listing and keyword-based retrieval with matched-term explanations.
-- Optional memory retrieval into the LangGraph `ResearchState` when a `researcher_id` is supplied to the research stream endpoint.
-- Unit tests for the lexical ranking utility.
+The Research Memory module preserves structured beliefs, decisions, failed experiments, methodologies, preferences, and observations. Memories can be created manually or extracted from research documents.
 
 ### Memory API
 
@@ -253,10 +247,10 @@ Content-Type: application/json
 }
 ```
 
-List recent memories:
+List memories:
 
 ```http
-GET /api/memory/demo-researcher?limit=20
+GET /api/memory/demo-researcher?limit=100
 ```
 
 Search memories:
@@ -274,24 +268,6 @@ Content-Type: application/json
 }
 ```
 
-To preload memories into graph state for a research run, pass the same identifier:
-
-```json
-{
-  "query": "Evaluate this momentum strategy",
-  "researcher_id": "demo-researcher"
-}
-```
-
-### Current retrieval limitation and security note
-
-Memory retrieval currently uses explainable lexical keyword ranking, not embeddings or semantic vector search. The Research Challenger consumes retrieved memories and applies two finance-specific playbooks: point-in-time/look-ahead checks and multiple-testing checks. It emits questions with their trigger terms or historical memory evidence. These are review prompts, not proof of an error or a substitute for human review.
-
-The `researcher_id` is a prototype workspace key, **not authentication or authorization**. Do not expose these endpoints to untrusted users or host private researcher data until authentication, authorization, tenant isolation, upload scanning, and audit controls are implemented. Uploaded documents are sent to the configured Gemini provider for extraction, so only use material you are permitted to share with that provider. Use synthetic/demo data during development.
-
-
-
-
 ### Document ingestion and memory management
 
 The React **Research Memory** view supports:
@@ -307,7 +283,7 @@ Upload endpoint uses multipart form data:
 - `researcher_id`: workspace identifier
 - `file`: PDF, TXT, or Markdown file
 
-Limits: 10 MB per upload, up to 50 PDF pages, and up to 30,000 extracted text characters. Scanned/image-only PDFs are not OCR'd and will be rejected when no readable text is available. Original file bytes and extracted raw text are not persisted; the application stores source metadata and the validated memory records.
+Limits: 10 MB per upload, up to 50 PDF pages, and up to 30,000 extracted text characters. Scanned/image-only PDFs are not OCR'd and will be rejected when no readable text is available. Original file bytes and extracted raw text are not persisted; the application stores source metadata and validated memory records.
 
 Example:
 
@@ -315,8 +291,28 @@ Example:
 curl -X POST http://localhost:8000/api/memory/ingest \
   -F "researcher_id=demo-researcher" \
   -F "file=@research-notes.pdf"
+```
+
+Extracted memories are model-generated candidates. Review and correct them in the dashboard before relying on them. Duplicate file content is rejected within the same workspace using a SHA-256 hash.
+
+### Research Challenger
+
+The Research Challenger runs between the Writer and Reviewer stages. It currently provides:
+
+- A point-in-time data / look-ahead review prompt for financial backtests.
+- A multiple-testing and strategy-selection review prompt for financial backtests.
+- Historical-memory prompts for relevant failed experiments, beliefs, decisions, and methodologies.
+- Structured findings containing severity, question, rationale, matched trigger terms, and source information.
+- A deterministic Markdown appendix in the final research report.
+
+These playbooks are screening heuristics. A medium-severity finding can mean that a methodology detail was not documented in the supplied text; it does not mean a bias was proven. A human must inspect the underlying datasets, timestamps, and experimental procedure.
+
+Run backend unit tests from the backend directory:
+
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The React interface accepts an optional **Research memory workspace** identifier. Create sample memory records through the memory API first, then use the same identifier when running research to preload relevant memories.
+### Security and privacy limitations
+
+The `researcher_id` is a prototype workspace key, **not authentication or authorization**. Do not expose these endpoints to untrusted users or host private researcher data until authentication, authorization, tenant isolation, upload scanning, and audit controls are implemented. Uploaded documents are sent to the configured Gemini provider for extraction, so only upload material you are permitted to share with that provider. Use synthetic/demo data during development.
