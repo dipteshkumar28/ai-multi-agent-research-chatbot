@@ -21,6 +21,7 @@ from memory.service import (
 from models.research_memory import (
     ResearchMemoryCreate,
     ResearchMemorySearchRequest,
+    ResearchMemoryType,
 )
 
 
@@ -159,13 +160,13 @@ async def research_stream(request: ResearchRequest):
                 upsert=True
             )
 
-            yield f"data: {json.dumps({'type': 'session', 'session_id': session_id})}\\n\\n"
+            yield f"data: {json.dumps({'type': 'session', 'session_id': session_id})}\n\n"
 
             async for update in orchestrator.run(
                 request.query,
                 researcher_id=request.researcher_id,
             ):
-                yield f"data: {json.dumps(update, default=str)}\\n\\n"
+                yield f"data: {json.dumps(update, default=str)}\n\n"
                 await asyncio.sleep(0)
 
             final_report = orchestrator.get_final_report()
@@ -184,7 +185,7 @@ async def research_stream(request: ResearchRequest):
                     }
                 )
 
-            yield f"data: {json.dumps({'type': 'done'})}\\n\\n"
+            yield f"data: {json.dumps({'type': 'done'})}\n\n"
 
         except Exception:
             # Avoid returning internal exception details to the client.
@@ -194,7 +195,7 @@ async def research_stream(request: ResearchRequest):
                     "type": "error",
                     "message": "Research could not be completed. Check backend logs."
                 })
-                + "\\n\\n"
+                + "\n\n"
             )
 
     return StreamingResponse(
