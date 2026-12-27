@@ -1,7 +1,6 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from bson import ObjectId
 from pymongo import ASCENDING, DESCENDING
 
 from database import db
@@ -41,6 +40,7 @@ async def ensure_memory_indexes() -> None:
 
 async def create_research_memory(payload: ResearchMemoryCreate) -> dict:
     """Persist one validated memory record."""
+    await ensure_memory_indexes()
     record = payload.model_dump(exclude_none=True)
     record["created_at"] = datetime.now(timezone.utc)
 
