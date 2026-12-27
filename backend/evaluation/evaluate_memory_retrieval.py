@@ -5,6 +5,7 @@ import asyncio
 import json
 import os
 from datetime import datetime, timezone
+from dotenv import load_dotenv
 from pathlib import Path
 
 from evaluation.metrics import evaluate_ranked_queries
@@ -12,7 +13,7 @@ from memory.embeddings import embed_memory_documents, embed_memory_query, embedd
 from memory.semantic_ranking import rank_memory_candidates
 
 
-BASE_DIR = Path(__file__).resolve().parent
+load_dotenv()\n\nBASE_DIR = Path(__file__).resolve().parent
 BENCHMARK_PATH = BASE_DIR / "memory_retrieval_benchmark.json"
 
 
