@@ -11,6 +11,9 @@ The application orchestrates research planning, information synthesis, report ge
 
 - Multi-agent orchestration using LangGraph
 - Four LLM agents plus a deterministic Research Challenger stage
+- Persistent researcher memory for beliefs, decisions, methods, and failed experiments
+- PDF, TXT, and Markdown document ingestion with validated memory extraction
+- React dashboard for browsing, filtering, editing, and deleting research memories
 - Real-time streaming using Server-Sent Events (SSE)
 - Structured research report generation
 - Research session management and chat history
@@ -311,25 +314,7 @@ Example:
 ```bash
 curl -X POST http://localhost:8000/api/memory/ingest \
   -F "researcher_id=demo-researcher" \
-  -F "file=@research-notes.pdf"```
-
-Extracted memories are model-generated candidates. Review and correct them in the dashboard before relying on them. Duplicate file content is rejected within the same workspace using a SHA-256 hash.
-
-
-### Research Challenger
-
-The Research Challenger runs between the Writer and Reviewer stages. It currently provides:
-
-- A point-in-time data / look-ahead review prompt for financial backtests.
-- A multiple-testing and strategy-selection review prompt for financial backtests.
-- Historical-memory prompts for relevant failed experiments, beliefs, decisions, and methodologies.
-- Structured findings containing severity, question, rationale, matched trigger terms, and source information.
-- A deterministic Markdown appendix in the final research report.
-
-These playbooks are screening heuristics. A medium-severity finding can mean that a methodology detail was not documented in the supplied text; it does not mean a bias was proven. A human must inspect the underlying datasets, timestamps, and experimental procedure.
-
-Run backend unit tests from the backend directory:
-
+  -F "file=@research-notes.pdf"
 ```bash
 python -m unittest discover -s tests -v
 ```
