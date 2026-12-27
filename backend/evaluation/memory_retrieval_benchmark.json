@@ -1,0 +1,116 @@
+{
+  "name": "Synthetic Research Memory Retrieval Benchmark",
+  "description": "Small hand-labelled test set for testing semantic recall across paraphrased research questions. Contains synthetic data only.",
+  "memories": [
+    {
+      "id": "memory_validation_window",
+      "researcher_id": "benchmark",
+      "memory_type": "failed_experiment",
+      "topic": "Validation-window robustness",
+      "content": "Short validation windows overstated strategy profitability when the same period was reused repeatedly during parameter selection.",
+      "reasoning": "The validation sample was not independent from the model selection process.",
+      "tags": [
+        "backtesting",
+        "overfitting",
+        "validation"
+      ]
+    },
+    {
+      "id": "memory_point_in_time",
+      "researcher_id": "benchmark",
+      "memory_type": "methodology",
+      "topic": "Point-in-time feature construction",
+      "content": "Every feature must use only information that was available at the simulated decision timestamp. Revised filings and future index membership must not leak into historical signals.",
+      "reasoning": "Historical simulations should reflect the information set available at the time.",
+      "tags": [
+        "look-ahead bias",
+        "temporal leakage",
+        "data"
+      ]
+    },
+    {
+      "id": "memory_multiple_testing",
+      "researcher_id": "benchmark",
+      "memory_type": "decision",
+      "topic": "Multiple strategy trials",
+      "content": "Record every hypothesis and parameter variant tested before choosing a final strategy. Preserve an untouched holdout period for the final evaluation.",
+      "reasoning": "Selecting the best result after many trials makes reported performance optimistic.",
+      "tags": [
+        "multiple testing",
+        "holdout",
+        "selection bias"
+      ]
+    },
+    {
+      "id": "memory_drawdown",
+      "researcher_id": "benchmark",
+      "memory_type": "belief",
+      "topic": "Drawdown and risk limits",
+      "content": "A strategy should be evaluated by drawdown, turnover, liquidity and tail risk in addition to its headline return and Sharpe ratio.",
+      "reasoning": "A high average return alone does not describe implementation risk.",
+      "tags": [
+        "risk",
+        "drawdown",
+        "liquidity"
+      ]
+    },
+    {
+      "id": "memory_rag",
+      "researcher_id": "benchmark",
+      "memory_type": "methodology",
+      "topic": "Research retrieval evaluation",
+      "content": "Compare retrieval changes against a labelled query set using Recall at K, mean reciprocal rank and nDCG. Do not rely only on anecdotal examples.",
+      "reasoning": "Offline relevance labels make retrieval regressions measurable.",
+      "tags": [
+        "retrieval",
+        "evaluation",
+        "RAG"
+      ]
+    },
+    {
+      "id": "memory_ui",
+      "researcher_id": "benchmark",
+      "memory_type": "decision",
+      "topic": "Dashboard usability",
+      "content": "Keep memory management controls understandable: filter by type, show source provenance, and make manual edits explicit.",
+      "reasoning": "Users should be able to inspect and correct extracted memories.",
+      "tags": [
+        "frontend",
+        "dashboard",
+        "usability"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "query": "Why did the supposedly independent test results make the trading strategy look too profitable?",
+      "relevant_ids": [
+        "memory_validation_window"
+      ]
+    },
+    {
+      "query": "How do we stop a backtest from seeing information that had not yet been published at the time?",
+      "relevant_ids": [
+        "memory_point_in_time"
+      ]
+    },
+    {
+      "query": "What should we do about trying many configurations and then reporting only the winner?",
+      "relevant_ids": [
+        "memory_multiple_testing"
+      ]
+    },
+    {
+      "query": "Which risk measures should be checked beyond average returns?",
+      "relevant_ids": [
+        "memory_drawdown"
+      ]
+    },
+    {
+      "query": "How should we compare two memory search implementations objectively?",
+      "relevant_ids": [
+        "memory_rag"
+      ]
+    }
+  ]
+}
