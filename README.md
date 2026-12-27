@@ -3,14 +3,14 @@
 
 A full-stack AI-powered research assistant built using LangGraph, LangChain, Google Gemini, FastAPI, React.js, and MongoDB.
 
-The application orchestrates four specialized AI agents to automate research planning, information synthesis, report generation, and review, with real-time progress streaming and PDF export.
+The application orchestrates research planning, information synthesis, report generation, a research-challenger stage, and review. It includes optional persistent researcher memory, real-time progress streaming, and PDF export.
 
 ---
 
 ## Features
 
 - Multi-agent orchestration using LangGraph
-- Four specialized AI agents
+- Four LLM agents plus a deterministic Research Challenger stage
 - Real-time streaming using Server-Sent Events (SSE)
 - Structured research report generation
 - Research session management and chat history
@@ -32,10 +32,11 @@ flowchart TD
     C --> D[Planner Agent]
     D --> E[Search Agent]
     E --> F[Writer Agent]
-    F --> G[Reviewer Agent]
-    G --> H[Final Research Report]
-    C <--> I[(MongoDB)]
-    H --> J[PDF Export]
+    F --> G[Research Challenger]
+    G --> H[Reviewer Agent]
+    H --> I[Final Research Report]
+    C <--> J[(MongoDB Research Memory)]
+    I --> K[PDF Export]
     C -->|SSE Streaming| B
 ```
 
@@ -46,7 +47,8 @@ flowchart TD
 | Planner Agent | Breaks complex queries into structured research tasks |
 | Search Agent | Synthesizes information based on the research plan |
 | Writer Agent | Generates a comprehensive Markdown research report |
-| Reviewer Agent | Reviews and improves report consistency, completeness, and clarity |
+| Research Challenger | Applies deterministic discipline playbooks and retrieves relevant historical memories to raise explainable review questions |
+| Reviewer Agent | Reviews the report and preserves the challenge findings in the final output |
 
 The agents communicate through a shared LangGraph state, allowing each agent to access and process the output of previous agents.
 
@@ -180,6 +182,9 @@ docker compose down
 | GET | `/api/sessions/{id}` | Retrieves a specific session |
 | DELETE | `/api/sessions/{id}` | Deletes a research session |
 | POST | `/api/export/pdf/{id}` | Exports a research report as PDF |
+| POST | `/api/memory` | Creates a structured researcher-memory record |
+| GET | `/api/memory/{researcher_id}` | Lists memories for a researcher workspace |
+| POST | `/api/memory/search` | Retrieves relevant memories using explainable keyword ranking |
 
 ---
 
@@ -272,7 +277,28 @@ To preload memories into graph state for a research run, pass the same identifie
 
 ### Current retrieval limitation and security note
 
-The first milestone uses explainable lexical keyword ranking, not embeddings or semantic vector search. The retrieved memories are attached to graph state but are not yet consumed by the existing agent prompts; that integration is part of the Research Challenger milestone.
+Memory retrieval currently uses explainable lexical keyword ranking, not embeddings or semantic vector search. The Research Challenger consumes retrieved memories and applies two finance-specific playbooks: point-in-time/look-ahead checks and multiple-testing checks. It emits questions with their trigger terms or historical memory evidence. These are review prompts, not proof of an error or a substitute for human review.
 
 The `researcher_id` is a prototype workspace key, **not authentication or authorization**. Do not expose these endpoints to untrusted users or host real private researcher data until authentication, authorization, tenant isolation, and audit controls are implemented. Use synthetic/demo data during development.
 
+
+
+### Research Challenger
+
+The Research Challenger runs between the Writer and Reviewer stages. It currently provides:
+
+- A point-in-time data / look-ahead review prompt for financial backtests.
+- A multiple-testing and strategy-selection review prompt for financial backtests.
+- Historical-memory prompts for relevant failed experiments, beliefs, decisions, and methodologies.
+- Structured findings containing severity, question, rationale, matched trigger terms, and source information.
+- A deterministic Markdown appendix in the final research report.
+
+These playbooks are screening heuristics. A medium-severity finding can mean that a methodology detail was not documented in the supplied text; it does not mean a bias was proven. A human must inspect the underlying datasets, timestamps, and experimental procedure.
+
+Run backend unit tests from the backend directory:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The React interface accepts an optional **Research memory workspace** identifier. Create sample memory records through the memory API first, then use the same identifier when running research to preload relevant memories.

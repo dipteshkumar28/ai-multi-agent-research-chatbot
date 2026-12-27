@@ -3,17 +3,19 @@ import { Search, Download, RotateCcw } from "lucide-react";
 import AgentPipeline from "./AgentPipeline";
 import ReportView from "./ReportView";
 
-const AGENT_ORDER = ["planner", "search", "writer", "reviewer"];
+const AGENT_ORDER = ["planner", "search", "writer", "challenger", "reviewer"];
 
 const AGENT_INFO = {
   planner: { label: "Planner Agent", icon: "🗺️", color: "#8b5cf6" },
   search:  { label: "Search Agent",  icon: "🔍", color: "#3b82f6" },
   writer:  { label: "Writer Agent",  icon: "✍️", color: "#10b981" },
+  challenger:{ label: "Research Challenger", icon: "⚖️", color: "#eab308" },
   reviewer:{ label: "Reviewer Agent",icon: "✅", color: "#f59e0b" },
 };
 
 export default function ResearchPanel({ sessionId, onSessionCreated, onSessionsRefresh }) {
   const [query, setQuery] = useState("");
+  const [researcherId, setResearcherId] = useState("");
   const [isRunning, setIsRunning] = useState(false);
   const [agents, setAgents] = useState({});       // { agentName: { status, output } }
   const [currentAgent, setCurrentAgent] = useState(null);
@@ -75,27 +77,32 @@ export default function ResearchPanel({ sessionId, onSessionCreated, onSessionsR
       const res = await fetch("/api/research/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: query.trim(), session_id: activeSessionId }),
+        body: JSON.stringify({ query: query.trim(), session_id: activeSessionId, researcher_id: researcherId.trim() || null }),
         signal: controller.signal,
       });
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
+      let buffer = "";
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
 
-        const text = decoder.decode(value);
-        const lines = text.split("\n").filter((l) => l.startsWith("data:"));
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() || "";
 
-        for (const line of lines) {
-          const raw = line.slice(5).trim();
-          if (!raw) continue;
-          const msg = JSON.parse(raw);
-          handleStreamMessage(msg);
+        for (const frame of frames) {
+          processSseFrame(frame, handleStreamMessage);
         }
       }
+
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        processSseFrame(buffer, handleStreamMessage);
+      }
+
     } catch (err) {
       if (err.name !== "AbortError") console.error(err);
     } finally {
@@ -213,6 +220,19 @@ export default function ResearchPanel({ sessionId, onSessionCreated, onSessionsR
           )}
         </div>
 
+        <div className="memory-workspace-row">
+          <label htmlFor="researcher-memory-id">Research memory workspace (optional)</label>
+          <input
+            id="researcher-memory-id"
+            className="memory-workspace-input"
+            type="text"
+            value={researcherId}
+            onChange={(e) => setResearcherId(e.target.value)}
+            placeholder="e.g. demo-researcher"
+            disabled={isRunning}
+          />
+        </div>
+
         {/* Progress bar */}
         {isRunning && (
           <div className="progress-bar">
@@ -281,7 +301,7 @@ function EmptyState() {
     <div className="empty-state">
       <div className="empty-icon">🔬</div>
       <h2>Start a Research Query</h2>
-      <p>Our AI agents will plan, search, write, and fact-check a comprehensive report.</p>
+      <p>Our research workflow will plan, synthesize, challenge assumptions, and review a comprehensive report.</p>
       <div className="example-queries">
         <p className="example-label">Try asking about:</p>
         <div className="examples-grid">
@@ -291,7 +311,7 @@ function EmptyState() {
         </div>
       </div>
       <div className="agent-flow-preview">
-        {["🗺️ Planner", "🔍 Search", "✍️ Writer", "✅ Reviewer"].map((a, i, arr) => (
+        {["🗺️ Planner", "🔍 Search", "✍️ Writer", "⚖️ Challenger", "✅ Reviewer"].map((a, i, arr) => (
           <React.Fragment key={a}>
             <span className="flow-agent">{a}</span>
             {i < arr.length - 1 && <span className="flow-arrow">→</span>}
@@ -300,4 +320,21 @@ function EmptyState() {
       </div>
     </div>
   );
+}
+
+
+function processSseFrame(frame, onMessage) {
+  const data = frame
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trim())
+    .join("\n");
+
+  if (!data) return;
+
+  try {
+    onMessage(JSON.parse(data));
+  } catch (error) {
+    console.error("Could not parse research stream event", error, data);
+  }
 }

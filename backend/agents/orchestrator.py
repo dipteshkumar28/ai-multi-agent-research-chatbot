@@ -1,9 +1,12 @@
+import json
 from typing import AsyncGenerator, Optional
-from langgraph.graph import END
+
+from dotenv import load_dotenv
+
+from memory.service import retrieve_relevant_memories
 from models.state import ResearchState
 from workflow.graph import build_research_graph
-from dotenv import load_dotenv
-from memory.service import retrieve_relevant_memories
+
 
 load_dotenv()
 
@@ -24,10 +27,15 @@ AGENT_META = {
         "icon": "✍️",
         "description": "Generating report..."
     },
+    "challenger": {
+        "label": "Research Challenger",
+        "icon": "⚖️",
+        "description": "Checking research assumptions and historical memory..."
+    },
     "reviewer": {
         "label": "Reviewer Agent",
         "icon": "✅",
-        "description": "Reviewing report..."
+        "description": "Reviewing report and research challenges..."
     }
 }
 
@@ -36,6 +44,7 @@ class ResearchOrchestrator:
     def __init__(self):
         self.graph = build_research_graph()
         self._final_report = None
+        self._research_challenges = []
 
     async def run(
         self,
@@ -43,11 +52,11 @@ class ResearchOrchestrator:
         researcher_id: Optional[str] = None
     ) -> AsyncGenerator[dict, None]:
         """
-        Run the existing four-agent workflow.
+        Run the research graph and optionally preload researcher memories.
 
-        When a researcher_id is supplied, retrieve relevant memories and attach
-        them to graph state for use by the next research-judgment milestone.
-        Existing callers that only pass query continue to work unchanged.
+        Research memories are retrieved before graph execution. The challenger
+        node then combines relevant memories with deterministic discipline
+        playbooks and sends the resulting questions to the reviewer.
         """
         memories = []
         if researcher_id:
@@ -81,9 +90,10 @@ class ResearchOrchestrator:
             "researcher_id": researcher_id,
             "retrieved_memories": memories,
             "memory_context": memory_context,
+            "research_challenges": [],
         }
 
-        agents_order = ["planner", "search", "writer", "reviewer"]
+        agents_order = ["planner", "search", "writer", "challenger", "reviewer"]
 
         async for chunk in self.graph.astream(initial_state):
             for node_name, node_state in chunk.items():
@@ -109,6 +119,15 @@ class ResearchOrchestrator:
                     output = results[-1] if results else ""
                 elif node_name == "writer":
                     output = node_state.get("draft_report", "")
+                elif node_name == "challenger":
+                    challenges = node_state.get("research_challenges", [])
+                    self._research_challenges = challenges
+                    output = json.dumps(
+                        challenges,
+                        ensure_ascii=False,
+                        indent=2,
+                        default=str,
+                    )
                 elif node_name == "reviewer":
                     output = node_state.get("final_report", "")
                     review_notes = node_state.get("review_notes", "")
@@ -119,6 +138,7 @@ class ResearchOrchestrator:
                         "label": meta["label"],
                         "output": output,
                         "review_notes": review_notes,
+                        "research_challenges": self._research_challenges,
                         "is_final": True
                     }
                     continue
@@ -133,3 +153,6 @@ class ResearchOrchestrator:
 
     def get_final_report(self) -> Optional[str]:
         return self._final_report
+
+    def get_research_challenges(self) -> list[dict]:
+        return self._research_challenges
