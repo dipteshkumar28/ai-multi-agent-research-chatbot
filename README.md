@@ -309,10 +309,9 @@ Limits: 10 MB per upload, up to 50 PDF pages, and up to 30,000 extracted text ch
 Example:
 
 ```bash
-curl -X POST http://localhost:8000/api/memory/ingest \\
-  -F "researcher_id=demo-researcher" \\
-  -F "file=@research-notes.pdf"
-```
+curl -X POST http://localhost:8000/api/memory/ingest \
+  -F "researcher_id=demo-researcher" \
+  -F "file=@research-notes.pdf"```
 
 Extracted memories are model-generated candidates. Review and correct them in the dashboard before relying on them. Duplicate file content is rejected within the same workspace using a SHA-256 hash.
 
