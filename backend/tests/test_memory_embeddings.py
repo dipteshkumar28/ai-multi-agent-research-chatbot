@@ -5,6 +5,7 @@ from unittest.mock import patch
 from memory.embeddings import (
     DEFAULT_EMBEDDING_DIMENSIONS,
     DEFAULT_EMBEDDING_MODEL,
+    EmbeddingConfigurationError,
     embedding_dimensions,
     embedding_model_name,
     memory_embedding_text,
@@ -47,7 +48,7 @@ class MemoryEmbeddingPreparationTests(unittest.TestCase):
                     self.assertEqual(embedding_dimensions(), int(dimensions))
 
         with patch.dict(os.environ, {"GEMINI_EMBEDDING_DIMENSIONS": "512"}):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(EmbeddingConfigurationError):
                 embedding_dimensions()
 
 
