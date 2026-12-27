@@ -13,7 +13,9 @@ from memory.embeddings import embed_memory_documents, embed_memory_query, embedd
 from memory.semantic_ranking import rank_memory_candidates
 
 
-load_dotenv()\n\nBASE_DIR = Path(__file__).resolve().parent
+load_dotenv()
+
+BASE_DIR = Path(__file__).resolve().parent
 BENCHMARK_PATH = BASE_DIR / "memory_retrieval_benchmark.json"
 
 
