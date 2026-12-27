@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 
 def recall_at_k(ranked_ids: list[str], relevant_ids: list[str], k: int) -> float:
     relevant = set(relevant_ids)
@@ -22,7 +24,7 @@ def ndcg_at_k(ranked_ids: list[str], relevant_ids: list[str], k: int) -> float:
         return 0.0
 
     dcg = sum(
-        1.0 / __import__("math").log2(index + 1)
+        1.0 / math.log2(index + 1)
         for index, item_id in enumerate(ranked_ids[:k], start=1)
         if item_id in relevant
     )
