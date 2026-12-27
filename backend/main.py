@@ -126,10 +126,14 @@ async def research_stream(request: ResearchRequest):
         try:
             session_id = request.session_id or str(ObjectId())
 
+            session_updates = {"updated_at": datetime.now(timezone.utc)}
+            if request.researcher_id:
+                session_updates["researcher_id"] = request.researcher_id
+
             await db.sessions.update_one(
                 {"_id": session_id},
                 {
-                    "$set": {"updated_at": datetime.now(timezone.utc)},
+                    "$set": session_updates,
                     "$push": {
                         "messages": {
                             "role": "user",
