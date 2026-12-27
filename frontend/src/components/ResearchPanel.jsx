@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Search, Download, RotateCcw } from "lucide-react";
+import { Search, Download, RotateCcw, Database } from "lucide-react";
 import AgentPipeline from "./AgentPipeline";
-import ReportView from "./ReportView";
+import ReportView from "./ReportView";\nimport MemoryDashboard from "./MemoryDashboard";
 
 const AGENT_ORDER = ["planner", "search", "writer", "challenger", "reviewer"];
 
@@ -15,7 +15,7 @@ const AGENT_INFO = {
 
 export default function ResearchPanel({ sessionId, onSessionCreated, onSessionsRefresh }) {
   const [query, setQuery] = useState("");
-  const [researcherId, setResearcherId] = useState("");
+  const [researcherId, setResearcherId] = useState("");\n  const [activeView, setActiveView] = useState("research");
   const [isRunning, setIsRunning] = useState(false);
   const [agents, setAgents] = useState({});       // { agentName: { status, output } }
   const [currentAgent, setCurrentAgent] = useState(null);
@@ -197,6 +197,13 @@ export default function ResearchPanel({ sessionId, onSessionCreated, onSessionsR
         </div>
       </div>
 
+      {activeView === "memory" ? (
+        <MemoryDashboard
+          researcherId={researcherId}
+          onResearcherIdChange={setResearcherId}
+        />
+      ) : (
+        <>
       {/* Search bar */}
       <form className="search-form" onSubmit={handleSubmit}>
         <div className="search-wrap">
@@ -285,6 +292,8 @@ export default function ResearchPanel({ sessionId, onSessionCreated, onSessionsR
           />
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }
