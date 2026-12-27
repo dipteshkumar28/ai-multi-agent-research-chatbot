@@ -191,7 +191,8 @@ docker compose down
 | POST | `/api/export/pdf/{id}` | Exports a research report as PDF |
 | POST | `/api/memory` | Creates a structured researcher-memory record |
 | GET | `/api/memory/{researcher_id}` | Lists memories for a researcher workspace |
-| POST | `/api/memory/search` | Retrieves memories using semantic similarity, keyword overlap, and recency |\n| POST | `/api/memory/reindex` | Generates or refreshes embeddings for existing memories |
+| POST | `/api/memory/search` | Retrieves memories using semantic similarity, keyword overlap, and recency |
+| POST | `/api/memory/reindex` | Generates or refreshes embeddings for existing memories |
 | POST | `/api/memory/ingest` | Extracts structured memories from an uploaded PDF, TXT, or Markdown file |
 | PUT | `/api/memory/item/{memory_id}` | Updates a stored memory |
 | DELETE | `/api/memory/item/{memory_id}` | Deletes a stored memory |
