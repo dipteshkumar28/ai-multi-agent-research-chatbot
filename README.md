@@ -11,6 +11,9 @@ The application orchestrates research planning, information synthesis, report ge
 
 - Multi-agent orchestration using LangGraph
 - Four LLM agents plus a deterministic Research Challenger stage
+- Persistent researcher memory for beliefs, decisions, methods, and failed experiments
+- PDF, TXT, and Markdown document ingestion with validated memory extraction
+- React dashboard for browsing, filtering, editing, and deleting research memories
 - Real-time streaming using Server-Sent Events (SSE)
 - Structured research report generation
 - Research session management and chat history
@@ -185,6 +188,11 @@ docker compose down
 | POST | `/api/memory` | Creates a structured researcher-memory record |
 | GET | `/api/memory/{researcher_id}` | Lists memories for a researcher workspace |
 | POST | `/api/memory/search` | Retrieves relevant memories using explainable keyword ranking |
+| POST | `/api/memory/ingest` | Extracts structured memories from an uploaded PDF, TXT, or Markdown file |
+| PUT | `/api/memory/item/{memory_id}` | Updates a stored memory |
+| DELETE | `/api/memory/item/{memory_id}` | Deletes a stored memory |
+| GET | `/api/memory/documents/{researcher_id}` | Lists ingested source documents |
+| DELETE | `/api/memory/documents/item/{document_id}` | Deletes a source document and memories extracted from it |
 
 ---
 
@@ -216,13 +224,7 @@ Built to demonstrate practical experience in multi-agent AI systems, LLM orchest
 
 ## Research Memory
 
-This project includes an initial Research Memory module that adds:
-
-- Structured records for beliefs, decisions, failed experiments, methodologies, preferences, and observations.
-- MongoDB persistence in the `research_memories` collection.
-- Researcher-scoped listing and keyword-based retrieval with matched-term explanations.
-- Optional memory retrieval into the LangGraph `ResearchState` when a `researcher_id` is supplied to the research stream endpoint.
-- Unit tests for the lexical ranking utility.
+The Research Memory module preserves structured beliefs, decisions, failed experiments, methodologies, preferences, and observations. Memories can be created manually or extracted from research documents.
 
 ### Memory API
 
@@ -245,10 +247,10 @@ Content-Type: application/json
 }
 ```
 
-List recent memories:
+List memories:
 
 ```http
-GET /api/memory/demo-researcher?limit=20
+GET /api/memory/demo-researcher?limit=100
 ```
 
 Search memories:
@@ -266,22 +268,32 @@ Content-Type: application/json
 }
 ```
 
-To preload memories into graph state for a research run, pass the same identifier:
+### Document ingestion and memory management
 
-```json
-{
-  "query": "Evaluate this momentum strategy",
-  "researcher_id": "demo-researcher"
-}
+The React **Research Memory** view supports:
+
+- Uploading PDF, TXT, and Markdown research notes.
+- Extracting up to 15 candidate memories per document using the configured Gemini model.
+- Reviewing, manually adding, editing, and deleting individual memories.
+- Viewing source-document metadata and deleting a source along with the memories extracted from it.
+- Filtering memories by type.
+
+Upload endpoint uses multipart form data:
+
+- `researcher_id`: workspace identifier
+- `file`: PDF, TXT, or Markdown file
+
+Limits: 10 MB per upload, up to 50 PDF pages, and up to 30,000 extracted text characters. Scanned/image-only PDFs are not OCR'd and will be rejected when no readable text is available. Original file bytes and extracted raw text are not persisted; the application stores source metadata and validated memory records.
+
+Example:
+
+```bash
+curl -X POST http://localhost:8000/api/memory/ingest \
+  -F "researcher_id=demo-researcher" \
+  -F "file=@research-notes.pdf"
 ```
 
-### Current retrieval limitation and security note
-
-Memory retrieval currently uses explainable lexical keyword ranking, not embeddings or semantic vector search. The Research Challenger consumes retrieved memories and applies two finance-specific playbooks: point-in-time/look-ahead checks and multiple-testing checks. It emits questions with their trigger terms or historical memory evidence. These are review prompts, not proof of an error or a substitute for human review.
-
-The `researcher_id` is a prototype workspace key, **not authentication or authorization**. Do not expose these endpoints to untrusted users or host real private researcher data until authentication, authorization, tenant isolation, and audit controls are implemented. Use synthetic/demo data during development.
-
-
+Extracted memories are model-generated candidates. Review and correct them in the dashboard before relying on them. Duplicate file content is rejected within the same workspace using a SHA-256 hash.
 
 ### Research Challenger
 
@@ -301,4 +313,6 @@ Run backend unit tests from the backend directory:
 python -m unittest discover -s tests -v
 ```
 
-The React interface accepts an optional **Research memory workspace** identifier. Create sample memory records through the memory API first, then use the same identifier when running research to preload relevant memories.
+### Security and privacy limitations
+
+The `researcher_id` is a prototype workspace key, **not authentication or authorization**. Do not expose these endpoints to untrusted users or host private researcher data until authentication, authorization, tenant isolation, upload scanning, and audit controls are implemented. Uploaded documents are sent to the configured Gemini provider for extraction, so only upload material you are permitted to share with that provider. Use synthetic/demo data during development.

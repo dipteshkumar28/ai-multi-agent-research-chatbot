@@ -4,7 +4,7 @@ import asyncio
 import json
 
 from bson import ObjectId
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -13,19 +13,24 @@ from agents.orchestrator import ResearchOrchestrator
 from database import db
 from memory.service import (
     create_research_memory,
+    delete_research_document,
+    delete_research_memory,
+    list_research_documents,
     list_research_memories,
     retrieve_relevant_memories,
+    update_research_memory,
 )
 from models.research_memory import (
     ResearchMemoryCreate,
     ResearchMemorySearchRequest,
     ResearchMemoryType,
+    ResearchMemoryUpdate,
 )
 
 
 app = FastAPI(
     title="AI Research Assistant API",
-    version="1.1.0",
+    version="1.2.0",
 )
 
 app.add_middleware(
@@ -92,6 +97,82 @@ async def get_memories(
             status_code=500,
             detail="Unable to retrieve research memories.",
         ) from exc
+
+
+@app.put("/api/memory/item/{memory_id}")
+async def edit_memory(memory_id: str, payload: ResearchMemoryUpdate):
+    """Edit a memory within its researcher workspace."""
+    updated = await update_research_memory(memory_id, payload)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Research memory not found")
+    return {"memory": updated}
+
+
+@app.delete("/api/memory/item/{memory_id}")
+async def remove_memory(memory_id: str, researcher_id: str = Query(..., min_length=1, max_length=120)):
+    """Delete one memory within its researcher workspace."""
+    deleted = await delete_research_memory(memory_id, researcher_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Research memory not found")
+    return {"deleted": True}
+
+
+@app.post("/api/memory/ingest", status_code=201)
+async def ingest_memory_document(
+    researcher_id: str = Form(..., min_length=1, max_length=120),
+    file: UploadFile = File(...),
+):
+    """Extract and store validated research memories from a PDF, TXT, or Markdown file."""
+    from memory.ingestion import (
+        MAX_UPLOAD_BYTES,
+        DocumentIngestionError,
+        DuplicateDocumentError,
+        ingest_research_document,
+    )
+
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Files must be 10 MB or smaller.")
+
+    try:
+        result = await ingest_research_document(
+            researcher_id=researcher_id.strip(),
+            filename=file.filename or "uploaded-document",
+            raw_bytes=raw_bytes,
+            content_type=file.content_type,
+        )
+        return result
+    except DuplicateDocumentError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DocumentIngestionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Document ingestion failed. Check backend logs.",
+        ) from exc
+
+
+@app.get("/api/memory/documents/{researcher_id}")
+async def get_memory_documents(
+    researcher_id: str,
+    limit: int = Query(default=50, ge=1, le=100),
+):
+    """List uploaded source-document metadata for a researcher workspace."""
+    documents = await list_research_documents(researcher_id, limit=limit)
+    return {"documents": documents}
+
+
+@app.delete("/api/memory/documents/item/{document_id}")
+async def remove_memory_document(
+    document_id: str,
+    researcher_id: str = Query(..., min_length=1, max_length=120),
+):
+    """Delete an uploaded document and all memories extracted from it."""
+    deleted = await delete_research_document(document_id, researcher_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Source document not found")
+    return {"deleted": True}
 
 
 @app.post("/api/memory/search")
