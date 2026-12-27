@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { apiFetch } from "../auth";
 import { Search, Download, RotateCcw, Database } from "lucide-react";
 import AgentPipeline from "./AgentPipeline";
 import ReportView from "./ReportView";
@@ -40,7 +41,7 @@ export default function ResearchPanel({ sessionId, onSessionCreated, onSessionsR
 
   const loadSession = async (id) => {
     try {
-      const res = await fetch(`/api/sessions/${id}`);
+      const res = await apiFetch(`/api/sessions/${id}`);
       const data = await res.json();
       setLoadedSession(data);
       // Find last assistant message as the report
@@ -76,13 +77,14 @@ export default function ResearchPanel({ sessionId, onSessionCreated, onSessionsR
     abortRef.current = controller;
 
     try {
-      const res = await fetch("/api/research/stream", {
+      const res = await apiFetch("/api/research/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: query.trim(), session_id: activeSessionId, researcher_id: researcherId.trim() || null }),
         signal: controller.signal,
       });
 
+      if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.detail || "Research request failed."); }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -160,7 +162,8 @@ export default function ResearchPanel({ sessionId, onSessionCreated, onSessionsR
 
   const handleExportPDF = async () => {
     if (!activeSessionId) return;
-    const res = await fetch(`/api/export/pdf/${activeSessionId}`, { method: "POST" });
+    const res = await apiFetch(`/api/export/pdf/${activeSessionId}`, { method: "POST" });
+    if (!res.ok) { const data = await res.json().catch(() => ({})); window.alert(data.detail || "Could not export report."); return; }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
