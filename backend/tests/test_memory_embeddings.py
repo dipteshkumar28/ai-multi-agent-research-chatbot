@@ -31,7 +31,7 @@ class MemoryEmbeddingPreparationTests(unittest.TestCase):
             "topic": "Long note",
             "content": "x" * 8000,
         })
-        self.assertLessEqual(len(text), 6020)
+        self.assertLessEqual(len(text), 6000)
 
     def test_query_text_is_trimmed(self):
         self.assertEqual(query_embedding_text("  test query  "), "test query")
